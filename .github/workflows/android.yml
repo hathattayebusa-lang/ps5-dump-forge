@@ -1,0 +1,36 @@
+name: Android build
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK
+        run: sdkmanager "ndk;26.1.10909125" "platforms;android-34" "build-tools;34.0.0"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Install deps
+        working-directory: app
+        run: npm ci
+      - name: Init Android project
+        working-directory: app
+        run: npx tauri android init
+      - name: Build APK
+        working-directory: app
+        run: |
+          export NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125
+          export ANDROID_NDK_HOME=$NDK_HOME
+          npx tauri android build --apk --debug --target aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
